@@ -7,7 +7,7 @@
 //   (userData: %APPDATA%/K ROOM on Windows, ~/Library/Application Support/K ROOM on a Mac)
 // On a Mac (MAC): a menu bar (⌘C ⌘V ⌘Q work), ⌘ instead of Ctrl, kroom:// links arrive by 'open-url', the system asks once for the microphone,
 // and updates install themselves like on Windows — except a build not signed with the Developer ID (package.json macAdhoc), which only offers the download.
-const { app, BrowserWindow, session, shell, Menu, ipcMain, dialog, powerSaveBlocker, screen, systemPreferences, protocol } = require('electron'); // (dialog: updates, and 用 App 開啟's 「用「名字」登入？」)
+const { app, BrowserWindow, session, shell, Menu, ipcMain, dialog, powerSaveBlocker, screen, systemPreferences, protocol, net } = require('electron'); // (dialog: updates, and 用 App 開啟's 「用「名字」登入？」)
 // electron-updater is loaded only when an update check really runs (never in the Steam build, which does not even ship the package: steam/electron-builder.steam.json files "!node_modules/**")
 const autoUpdater = new Proxy({}, { get: (_t, k) => { const u = require('electron-updater').autoUpdater, v = u[k]; return typeof v === 'function' ? v.bind(u) : v; }, set: (_t, k, v) => { require('electron-updater').autoUpdater[k] = v; return true; } });
 const { STEAM, withStore, flag } = require('./buildflags'); // the Steam build (docs/STEAM-BUILD.md): no self-update (Steam updates), no site switch / beta switch, the page address carries ?store=1
@@ -73,6 +73,9 @@ app.userAgentFallback = app.userAgentFallback.replace(/\s(Electron|kroom-desktop
 
 const firstInstance = app.requestSingleInstanceLock(); // a second start only brings the open window forward
 if (!firstInstance) app.quit();
+// 🩹 黑屏自動修復（heal.js）：要在 Chromium 打開快取檔案之前清，所以一拿到單一執行的鎖就做
+const heal = firstInstance ? require('./heal').create({ app, session, net, dialog, isApp, start: START, readJson, writeJson, keepRoom: () => keepRoom() }) : null;
+heal?.atStart();
 let win = null;
 
 /* ---- 用瀏覽器登入: the page asks (preload.js) → the normal browser opens <site>/?applogin=<state> → signed in there, one click makes a one-time code
@@ -580,6 +583,8 @@ function createWindow() {
   });
   if (st.maximized) win.maximize();
   win.once('ready-to-show', () => win.show());
+  setTimeout(() => { if (win && !win.isDestroyed() && !win.isVisible() && !win.isMinimized()) win.show(); }, 15_000); // (nothing painted at all: the window still appears, so the repair below — or the player — can act)
+  heal?.watch(win);
   win.on('close', () => { const b = win.getNormalBounds(); writeJson(stateFile(), { ...b, maximized: win.isMaximized() }); });
   win.on('closed', () => { win = null; discord?.set(null); });
   // 🎮 a new page (leaving the room, F5, an invite…) or a crashed one: the old room comes off the Discord profile until the new page says what to show
@@ -612,6 +617,7 @@ function createWindow() {
     const mod = MAC ? i.meta : i.control;
     if (i.key === 'F11') { e.preventDefault(); win.setFullScreen(!win.isFullScreen()); }
     else if (i.key === 'F5' || (mod && i.key.toLowerCase() === 'r' && (i.shift || MAC))) { e.preventDefault(); win.webContents.reloadIgnoringCache(); }
+    else if (mod && i.shift && (i.key === 'Delete' || i.key === 'Backspace')) { e.preventDefault(); void heal?.ask(win); } // 🩹 修復畫面：自動偵測沒抓到時（例如在場地裡黑屏）玩家自己按
     else if (i.key === 'F12' || (MAC ? i.meta && i.alt && i.code === 'KeyI' : i.control && i.shift && i.key.toLowerCase() === 'i')) { e.preventDefault(); win.webContents.toggleDevTools(); }
     // Ctrl+Shift+A (⌘⇧A) = admin login through the normal browser (logged in there as an admin → one click there);
     // no address bar: Alt+Home (⌘⇧H) = the game, Alt+← (⌘[; not ⌘←: that is the start of the line while typing) = back

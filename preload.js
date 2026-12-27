@@ -16,6 +16,8 @@ try {
 // the Steam build (docs/STEAM-BUILD.md) has no update beta and no site switch: those two calls are not offered, so the page's admin switches stay hidden
 let flags = {}; try { flags = ipcRenderer.sendSync('build-flags') || {}; } catch { /* another page */ }
 const bridge = {
+  /** 🎵 這個外殼給得出「這一頁的聲音」（main.js setDisplayMediaRequestHandler）；舊的外殼沒有這一項，頁面會請玩家更新 */
+  tabAudio: true,
   /** open the sign-in page in the normal browser; the browser hands the account back by a kroom:// link */
   loginWithBrowser: () => ipcRenderer.invoke('login-with-browser'),
   /** ⚙ 設定: the app's own display switch (解除螢幕更新率限制, read when the app starts) and a restart back into the same room */

@@ -549,7 +549,7 @@ function permissions(ses) {
     if (perm === 'fullscreen') return true;
     if (!isApp(url)) return false;
     if (perm === 'media') return true;
-    return perm === 'pointerLock' || perm === 'clipboard-sanitized-write' || perm === 'keyboardLock' || perm === 'speaker-selection';
+    return perm === 'display-capture' || perm === 'pointerLock' || perm === 'clipboard-sanitized-write' || perm === 'keyboardLock' || perm === 'speaker-selection';
   };
   ses.setPermissionRequestHandler((wc, perm, cb, d) => {
     const yes = ok(perm, d.requestingUrl || wc.getURL(), d.mediaTypes);
@@ -562,6 +562,12 @@ function permissions(ses) {
   ses.setPermissionCheckHandler((wc, perm, origin, d) => {
     const from = (d && (d.securityOrigin || d.requestingUrl)) || origin;
     return perm === 'media' ? isApp(from) || isApp(origin) : ok(perm, from);
+  });
+  // 🎵 表演影片「含原曲」下載：頁面要自己這一頁的聲音（src/audio/tabaudio.ts）。只給 K ROOM 的主頁面、只給它自己這一頁——不是螢幕、不是別的程式；
+  //    嵌在裡面的播放器來要一律拒絕。enableLocalEcho：錄的時候玩家自己還聽得到
+  ses.setDisplayMediaRequestHandler((req, cb) => {
+    const f = req.frame, own = !!f && !f.parent && isApp(f.url) && isApp(req.securityOrigin);
+    try { if (own && req.audioRequested) cb({ video: f, audio: f, enableLocalEcho: true }); else cb({}); } catch { /* 拒絕：頁面收到失敗 */ }
   });
 }
 

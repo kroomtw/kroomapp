@@ -222,7 +222,7 @@ ipcMain.handle('cam-settings', (e) => { if (!fromSite(e)) return false; const u 
 // 🔎 點歌搜尋用玩家自己的網路（ytsearch.js）
 const ytSearch = require('./ytsearch').createYtSearch();
 ipcMain.handle('yt-search', (e, q) => (fromSite(e) ? ytSearch(q) : null));
-ipcMain.handle('get-display', (e) => { if (!fromSite(e)) return null; const c = readJson(configFile()); return { unlockFps: !!c.unlockFps, betaUpdates: STEAM ? undefined : !!c.betaUpdates, version: app.getVersion() }; });
+ipcMain.handle('get-display', (e) => { if (!fromSite(e)) return null; const c = readJson(configFile()); let hz = 0; try { hz = screen.getDisplayMatching(BrowserWindow.fromWebContents(e.sender).getBounds()).displayFrequency || 0; } catch { /* 讀不到就不對齊 */ } return { unlockFps: !!c.unlockFps, hz, betaUpdates: STEAM ? undefined : !!c.betaUpdates, version: app.getVersion() }; });
 // 🧪 App 測試版 (shown to admins only): this install also takes betas (GitHub pre-releases); turned on, it looks for one right away
 ipcMain.handle('set-beta', (e, on) => {
   if (!fromSite(e) || STEAM) return false;
